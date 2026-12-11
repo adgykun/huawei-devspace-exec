@@ -27,6 +27,8 @@ jobs:
           HW_COOKIES_JSON: ${{ secrets.HW_COOKIES_JSON }}
           HW_ACCOUNT: ${{ secrets.HW_ACCOUNT }}
           HW_PASSWORD: ${{ secrets.HW_PASSWORD }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          GH_REPO: adgykun/huawei-devspace-exec
           CMD: ${{ github.event.inputs.command }}
         run: python hw_exec.py "$CMD"
       - name: Upload result
