@@ -2,27 +2,39 @@ import json
 import os
 
 raw = os.environ.get("HW_COOKIES_JSON", "")
-print("=== cookie 诊断 ===")
+print("=== cookie 完整性诊断 ===")
 print("原始长度:", len(raw))
-print("GitHub Secret 上限: 8192 字符")
-print("是否超限:", len(raw) > 8192)
 
-try:
-    d = json.loads(raw)
-    print("JSON 可解析: True")
-    print("项数:", len(d))
-    keys = list(d.keys())
-    for k in ["cbc-sid", "hlp_token", "SessionID", "hd-csrf", "csrf-eco", "koocdp_sid"]:
-        print(f"  {k}:", "存在" if k in d else "缺失")
-    print("前 3 项:", keys[:3])
-    print("后 3 项:", keys[-3:])
-    # 检查值是否有内容
+d = json.loads(raw)
+print("类型:", type(d).__name__)
+
+if isinstance(d, list):
+    names = [c.get("name") for c in d]
+    print("项数:", len(names))
+
+    keys = ["cbc-sid", "hlp_token", "SessionID", "hd-csrf", "csrf-eco",
+            "koocdp_sid", "HWWAFSESID"]
     for k in keys:
-        v = d[k]
-        if v == "" or v is None:
-            print(f"  ⚠️ 空值: {k}")
-except Exception as e:
-    print("JSON 可解析: False")
-    print("解析失败:", type(e).__name__, str(e)[:200])
-    print("前 80 字符:", repr(raw[:80]))
-    print("后 80 字符:", repr(raw[-80:]))
+        print(f"  {k}:", "存在" if k in names else "★ 缺失")
+
+    # 按域名统计
+    domains = {}
+    for c in d:
+        dm = c.get("domain", "?")
+        domains[dm] = domains.get(dm, 0) + 1
+    print("\n域名分布:")
+    for dm, n in domains.items():
+        print(f"  {dm}: {n} 项")
+
+    # workspace 子域的 cookie
+    ws = [c.get("name") for c in d if "workspace" in (c.get("domain") or "")]
+    print(f"\nworkspace 子域 cookie: {len(ws)} 项")
+    if ws:
+        print("  ", ws)
+    else:
+        print("  ★ 完全没有 workspace 子域 cookie！")
+
+    print("\n全部 name:")
+    print("  ", names)
+else:
+    print("不是列表，键:", list(d.keys())[:20])
