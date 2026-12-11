@@ -7,6 +7,10 @@ on:
         description: '要在容器里执行的命令'
         required: false
         default: 'echo HW_OK && uname -m && head -1 /etc/os-release && nproc && free -g | head -2'
+      captcha:
+        description: '短信验证码（第一次登录才需要，留空则用已有 cookie）'
+        required: false
+        default: ''
 
 jobs:
   exec:
@@ -27,6 +31,7 @@ jobs:
           HW_COOKIES_JSON: ${{ secrets.HW_COOKIES_JSON }}
           HW_ACCOUNT: ${{ secrets.HW_ACCOUNT }}
           HW_PASSWORD: ${{ secrets.HW_PASSWORD }}
+          HW_CAPTCHA: ${{ github.event.inputs.captcha || '' }}
           GH_PAT: ${{ secrets.GH_PAT }}
           GH_REPO: adgykun/huawei-devspace-exec
           CMD: ${{ github.event.inputs.command }}
