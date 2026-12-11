@@ -23,7 +23,7 @@ jobs:
           python-version: '3.11'
       - name: Install
         run: |
-          pip install patchright pynacl opencv-python-headless numpy pillow
+          pip install patchright pynacl opencv-python-headless numpy pillow requests
           python -m patchright install chromium
           python -m patchright install-deps chromium || true
       - name: Run
