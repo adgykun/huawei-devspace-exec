@@ -15,6 +15,8 @@
 """
 import os, json, base64, sys, time, re
 
+import requests
+
 def log(*a):
     print("[HW]", *a, flush=True)
 
@@ -472,6 +474,8 @@ class HwDevSpace:
             self.page.wait_for_timeout(7000)
             self.page.goto(self.BASE, wait_until="domcontentloaded", timeout=60000)
             self.page.wait_for_timeout(7000)
+            # workspace 子域 cookie 已生成，把完整 cookie 存回 Secret
+            self.save_cookies()
         except Exception as e:
             log("预热失败:", str(e)[:80])
 
@@ -503,6 +507,43 @@ class HwDevSpace:
             log(f"失败: err={r.get('err')} detail={r.get('errDetail')} outputs={len(r.get('outputs') or [])} finish={r.get('finishReason')}")
 
         return (last or {}).get("outputs") and "\n".join(last["outputs"]) or ""
+
+    def save_cookies(self):
+        """登录 + 访问 workspace 子域后，把完整 cookie 存回 Secret。
+
+        【为什么需要】
+        旧逻辑只从 Secret 加载 cookie，登录成功后不保存。一旦 Secret 里存的
+        不完整（漏了 workspace 子域，导致 hlp_token 缺失），登录态就永久失效，
+        且不会自我修复。现在每次 run 访问完 workspace 子域后，自动把完整
+        cookie（含 hlp_token）写回 Secret，长期保持新鲜。
+        """
+        try:
+            cookies = self.ctx.cookies()
+            raw = json.dumps(cookies, ensure_ascii=False)
+            repo = os.environ.get("GH_REPO", "adgykun/huawei-devspace-exec")
+            pat = os.environ.get("GH_PAT")
+            if not pat:
+                log("无 GH_PAT，跳过保存 cookie")
+                return False
+            H = {"Authorization": f"Bearer {pat}", "Accept": "application/vnd.github+json",
+                 "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "hw-exec"}
+            g = requests.get(f"https://api.github.com/repos/{repo}/actions/secrets/public-key",
+                             headers=H, timeout=60)
+            key = g.json()
+            import nacl.encoding
+            import nacl.public
+            pk = nacl.public.PublicKey(base64.b64decode(key["key"]), nacl.encoding.RawEncoder)
+            sealed = nacl.public.SealedBox(pk).encrypt(raw.encode())
+            p = requests.put(
+                f"https://api.github.com/repos/{repo}/actions/secrets/HW_COOKIES_JSON",
+                headers=H,
+                json={"encrypted_value": base64.b64encode(sealed).decode(), "key_id": key["key_id"]},
+                timeout=60)
+            log(f"✅ cookie 已存回 Secret（{len(cookies)} 项）HTTP {p.status_code}")
+            return p.status_code in (201, 204)
+        except Exception as e:
+            log("保存 cookie 失败:", str(e)[:140])
+            return False
 
     def close(self):
         try:
